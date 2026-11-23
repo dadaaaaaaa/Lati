@@ -1,0 +1,81 @@
+# 1. Headless Service для приложения
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-headless
+  namespace: marchenko
+  labels:
+    app: web
+spec:
+  ports:
+    - port: 8000
+      name: web
+  clusterIP: None
+  selector:
+    app: web
+---
+# 2. NodePort для доступа снаружи
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-service
+  namespace: marchenko
+spec:
+  type: NodePort
+  selector:
+    app: web
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30080
+---
+# 3. StatefulSet для приложения
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: app
+  namespace: marchenko
+spec:
+  serviceName: "app-headless"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      imagePullSecrets:
+        - name: ghcr-cred
+      
+      # Ждем, пока БД поднимется
+      initContainers:
+      - name: wait-for-db
+        image: postgres:16.4
+        command:
+          - sh
+          - -c
+          - |
+            until pg_isready -h db -p 5432 -U appuser; do
+              echo "Waiting for postgres..."
+              sleep 2
+            done
+
+      containers:
+      - name: app
+        image: ghcr.io/dadaaaaaaa/lati-app:1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+        env:
+        - name: DB_HOST
+          value: "db"
+        - name: DB_PORT
+          value: "5432"
+        - name: DB_NAME
+          value: "appdb"
+        - name: DB_USER
+          value: "appuser"
+        - name: DB_PASSWORD
+          value: "apppass"
