@@ -1,0 +1,47 @@
+﻿namespace: marchenko
+
+app:
+  name: app
+  image: ghcr.io/dadaaaaaaa/lati-app:1.0.0
+  imagePullPolicy: IfNotPresent
+  replicas: 1
+  containerPort: 8000
+  service:
+    headless:
+      name: app-headless
+      port: 8000
+    nodePort:
+      name: app-service
+      port: 8000
+      targetPort: 8000
+      nodePort: 30080
+  db:
+    host: db
+    port: "5432"
+    name: appdb
+    user: appuser
+    password: apppass
+  initContainer:
+    image: postgres:16.4
+
+postgres:
+  name: db
+  image: postgres:16.4
+  imagePullPolicy: IfNotPresent
+  replicas: 1
+  containerPort: 5432
+  serviceName: db
+  storage:
+    size: 1Gi
+    storageClassName: local-path
+  db:
+    name: appdb
+    user: appuser
+    password: apppass
+
+imagePullSecrets:
+  - name: ghcr-cred
+
+secret:
+  name: ghcr-cred
+  dockerconfigjson: ewoJImF1dGhzIjogewoJCSJnaGNyLmlvIjoge30KCX0sCgkiY3JlZHNTdG9yZSI6ICJkZXNrdG9wIiwKCSJjdXJyZW50Q29udGV4dCI6ICJkZXNrdG9wLWxpbnV4Igp9

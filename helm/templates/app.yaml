@@ -1,0 +1,75 @@
+﻿apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.app.service.headless.name }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: web
+spec:
+  ports:
+    - port: {{ .Values.app.service.headless.port }}
+      name: web
+  clusterIP: None
+  selector:
+    app: web
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.app.service.nodePort.name }}
+  namespace: {{ .Values.namespace }}
+spec:
+  type: NodePort
+  selector:
+    app: web
+  ports:
+    - port: {{ .Values.app.service.nodePort.port }}
+      targetPort: {{ .Values.app.service.nodePort.targetPort }}
+      nodePort: {{ .Values.app.service.nodePort.nodePort }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Values.app.name }}
+  namespace: {{ .Values.namespace }}
+spec:
+  serviceName: {{ .Values.app.service.headless.name }}
+  replicas: {{ .Values.app.replicas }}
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      imagePullSecrets:
+{{ toYaml .Values.imagePullSecrets | indent 8 }}
+      initContainers:
+      - name: wait-for-db
+        image: {{ .Values.app.initContainer.image }}
+        command:
+          - sh
+          - -c
+          - |
+            until pg_isready -h {{ .Values.app.db.host }} -p {{ .Values.app.db.port }} -U {{ .Values.app.db.user }}; do
+              echo "Waiting for postgres..."
+              sleep 2
+            done
+      containers:
+      - name: app
+        image: {{ .Values.app.image }}
+        imagePullPolicy: {{ .Values.app.imagePullPolicy }}
+        ports:
+        - containerPort: {{ .Values.app.containerPort }}
+        env:
+        - name: DB_HOST
+          value: {{ .Values.app.db.host | quote }}
+        - name: DB_PORT
+          value: {{ .Values.app.db.port | quote }}
+        - name: DB_NAME
+          value: {{ .Values.app.db.name | quote }}
+        - name: DB_USER
+          value: {{ .Values.app.db.user | quote }}
+        - name: DB_PASSWORD
+          value: {{ .Values.app.db.password | quote }}
